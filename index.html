@@ -40,6 +40,7 @@ main.wide:has(.cols) h1{display:none}
 @media(orientation:portrait){.wide #pic{height:28vh;height:28dvh}.wide canvas{width:min(100%,max(200px,calc(72vh - 240px)));width:min(100%,max(200px,calc(72dvh - 240px)))}}
 @media(orientation:landscape){.wide .cols>div:first-child{flex:0 0 clamp(180px,calc(100vh - 200px),min(420px,50%));flex-basis:clamp(180px,calc(100dvh - 200px),min(420px,50%))}
 .wide #pic{height:max(180px,calc(100vh - 60px));height:max(180px,calc(100dvh - 60px))}}
+@media(orientation:portrait){.grid{grid-template-columns:repeat(10,1fr);gap:3px}.grid button{padding:6px 0;font-size:clamp(20px,5vw,40px);line-height:1.3}}
 </style></head><body><main><h1>漢字れんしゅう帳</h1><div id="app"></div></main><div id="fx"></div>
 <script>
 const WAIT=[1,1,3,7,14,30,60,120,365];          // ステージ0〜8の次回までの日数
