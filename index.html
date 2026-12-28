@@ -23,6 +23,9 @@ main.wide{max-width:none}.wide .cols>div:first-child{flex:0 0 420px}.wide #pic{h
 body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 canvas{user-select:none;-webkit-touch-callout:none}
 @media(max-width:860px){main{padding:8px}.cols>div,.wide .cols>div:first-child{flex:1 1 100%;min-width:0}canvas{display:block;margin:auto;width:min(100%,60vh)}#q{font-size:24px}.wide #pic{height:320px}.grid{grid-template-columns:repeat(5,1fr)}.grid button{font-size:32px}}
+.wide .cols>div:last-child{order:-1}
+@media(orientation:portrait){.wide .cols{flex-direction:column}.wide .cols>div,.wide .cols>div:first-child{flex:none;width:100%;min-width:0}.wide #pic{height:30vh}.wide canvas{display:block;margin:auto;width:min(100%,42vh)}}
+@media(orientation:landscape){.wide .cols{flex-wrap:nowrap}.wide .cols>div:first-child{flex:0 0 min(420px,50%,70vh);min-width:0}.wide .cols>div:last-child{min-width:0}.wide #pic{height:max(220px,calc(100vh - 170px))}.wide canvas{width:100%}}
 </style></head><body><main><h1>漢字れんしゅう帳</h1><div id="app"></div></main><div id="fx"></div>
 <script>
 const WAIT=[1,1,3,7,14,30,60,120,365];          // ステージ0〜8の次回までの日数
@@ -97,11 +100,31 @@ function home(){
   app.innerHTML=`<p>今日の新規の勉強:あと <b>${L.study.length}</b> 問<br>今日のテスト:新規 <b>${L.fresh.length+L.study.length}</b> 問、復習 <b>${L.rev.length}</b> 問</p>${byStage(K)}
   <button class="p" id="s" ${L.study.length?'':'disabled'}>勉強する</button><button class="p" id="t" ${L.study.length+L.fresh.length+L.rev.length?'':'disabled'}>テストする</button><button id="f">選んで練習する</button><button id="n">番号を指定してテスト</button>
   <p><button id="dl">書き順データをまとめて保存</button> <span id="dls">${hasData()} / ${K.length}字 保存済み</span></p>
-  <p>${L.study.length?'勉強せずに、すぐテストすることもできます。':L.fresh.length+L.rev.length?'':'今日の分はおわりです。よくがんばりました。'}</p><details><summary>データの取り込み・バックアップ</summary><p>画像(1.png、ST1.pngなど)、kiroku.csv、kanji.csv、home.txt を選ぶと取り込みます。</p><input type="file" id="imp" multiple><p><button id="exp">記録(kiroku.csv)を書き出す</button></p></details>`;
+  <p>${L.study.length?'勉強せずに、すぐテストすることもできます。':L.fresh.length+L.rev.length?'':'今日の分はおわりです。よくがんばりました。'}</p><details><summary>データの取り込み・バックアップ</summary><p>画像(1.png、ST1.pngなど)またはそれをまとめたZIP、kiroku.csv、kanji.csv、home.txt を選ぶと取り込みます。</p><input type="file" id="imp" multiple><p><button id="exp">記録(kiroku.csv)を書き出す</button></p></details>`;
   $('#imp').onchange=e=>importFiles([...e.target.files]);$('#exp').onclick=exportRecord;
   $('#s').onclick=()=>next('study');$('#t').onclick=()=>next('test');$('#f').onclick=pick;$('#n').onclick=setup;$('#dl').onclick=download;
 }
-async function importFiles(files){
+// ZIPの中のファイルを取り出す
+async function unzip(file){
+  const buf=await file.arrayBuffer(),v=new DataView(buf),out=[];
+  let e=buf.byteLength-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error('ZIPではありません');
+  let p=v.getUint32(e+16,true);
+  for(let i=v.getUint16(e+10,true);i>0;i--){
+    const flag=v.getUint16(p+8,true),method=v.getUint16(p+10,true),size=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),at=v.getUint32(p+42,true);
+    const name=new TextDecoder().decode(new Uint8Array(buf,p+46,nl)).split('/').pop();
+    p+=46+nl+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+    if(!/^(ST)?\d+\.png$/i.test(name))continue;
+    if(flag&1||(method!==0&&method!==8))throw new Error('パスワードなしの通常のZIPにしてください');
+    const data=new Blob([new Uint8Array(buf,at+30+v.getUint16(at+26,true)+v.getUint16(at+28,true),size)]);
+    out.push(new File([method?await new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob():data],name));
+  }
+  return out;
+}
+async function importFiles(picked){
+  const files=[];
+  try{for(const f of picked)files.push(...(/\.zip$/i.test(f.name)?await unzip(f):[f]))}
+  catch(e){alert('ZIPを読めませんでした: '+e.message);return}
   let n=0;
   for(const f of files){
     const m=f.name.match(/^(kiroku|kanji|home|kakijun)\b.*\.(csv|txt|json)$/i), img=f.name.match(/^(ST)?(\d+)\.png$/i);
